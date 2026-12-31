@@ -53,7 +53,7 @@ half-completed run before that happens.
 
 | File | Rebuilt by | Contents |
 |---|---|---|
-| `generated/managed-repos.yaml` | `scripts/update-managed-repos.sh` | Every non-archived `cloudnative-pg/*` repo cloned as a sibling of `cnpg-infra`, with its `origin` remote verified |
+| `generated/managed-repos.yaml` | `scripts/update-managed-repos.sh` | Every non-archived `cloudnative-pg/*` repo cloned as a sibling of `cnpg-infra`, with its `origin` remote verified. Each entry says whether the repo is the org's own (`fork: false`) or a fork of an external project (`fork: true`, plus `upstream: <owner>/<repo>`), read from GitHub's fork relationship, and records its `default_branch` (a fork's can differ, e.g. `kopia` uses `klio`) |
 | `generated/teams.yaml` | `scripts/update-teams.sh` | Live GitHub team roster (org owners, org members, each team's members) — deliberately does NOT track per-repo access; see the policy files below for that |
 
 **Hand-maintained policy files — the desired state the scripts below check/enforce against:**
