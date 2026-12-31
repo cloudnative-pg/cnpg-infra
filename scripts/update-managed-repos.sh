@@ -18,7 +18,7 @@ OUTPUT="$INFRA_ROOT/generated/managed-repos.yaml"
 command -v gh >/dev/null 2>&1 || { echo "error: gh CLI is required" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "error: jq is required" >&2; exit 1; }
 
-repos_json=$(gh repo list "$ORG" --limit 500 --json name,isArchived,url,description)
+repos_json=$(gh repo list "$ORG" --limit 500 --json name,isArchived,url,description,isFork,parent,defaultBranchRef)
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
@@ -34,11 +34,17 @@ trap 'rm -f "$tmp"' EXIT
   echo "# Anything else here (personal forks, loose reference files, ephemeral"
   echo "# per-advisory GHSA repos, org repos with no local clone) is intentionally"
   echo "# excluded."
+  echo "#"
+  echo "# Own vs. forked: every entry carries 'fork: false' (authored by this org) or"
+  echo "# 'fork: true' (a fork of an external project, kept in sync rather than"
+  echo "# technically owned), with 'upstream: <owner>/<repo>' set for forks. Read from"
+  echo "# GitHub's own fork relationship, not hand-declared. 'default_branch' is also"
+  echo "# recorded, since a fork's can differ from 'main' (e.g. kopia uses 'klio')."
   echo "repositories:"
 } > "$tmp"
 
 count=0
-while IFS=$'\t' read -r name url description; do
+while IFS=$'\t' read -r name url description fork upstream default_branch; do
   # Only include repos that are actually cloned locally, as a sibling of cnpg-infra...
   [ -d "$WORKSPACE_ROOT/$name/.git" ] || continue
   # ...and whose remote genuinely points at this org repo (not a same-named fork).
@@ -55,9 +61,12 @@ while IFS=$'\t' read -r name url description; do
     echo "    path: $name"
     echo "    url: $url"
     echo "    description: \"$esc_description\""
+    echo "    fork: $fork"
+    [ "$upstream" = "-" ] || echo "    upstream: $upstream"
+    echo "    default_branch: $default_branch"
   } >> "$tmp"
   count=$((count + 1))
-done < <(echo "$repos_json" | jq -r 'sort_by(.name) | .[] | select(.isArchived == false) | [.name, .url, (.description // "")] | @tsv')
+done < <(echo "$repos_json" | jq -r 'sort_by(.name) | .[] | select(.isArchived == false) | [.name, .url, (.description // ""), .isFork, (if .isFork then "\(.parent.owner.login)/\(.parent.name)" else "-" end), (.defaultBranchRef.name // "main")] | @tsv')
 
 mv "$tmp" "$OUTPUT"
 trap - EXIT

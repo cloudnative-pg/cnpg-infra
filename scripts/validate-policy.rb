@@ -86,6 +86,23 @@ if errors.empty?
     errors << "#{name}: in managed-repos.yaml but missing from componentowners-policy.yaml"
   end
 
+  # --- check 2b: forks are justified ---
+  # generated/managed-repos.yaml marks a repo `fork: true` straight from
+  # GitHub. A fork isn't org-authored code, so its repo-tiers.yaml entry has
+  # to say why the org carries it (and each one's `upstream` must be set).
+  tiers_by_name = data[:tiers].fetch("repositories", []).to_h { |r| [r["name"], r] }
+  data[:managed_repos].fetch("repositories", []).each do |r|
+    unless [true, false].include?(r["fork"])
+      errors << "managed-repos.yaml: #{r['name']}: missing 'fork: true|false' (re-run scripts/update-managed-repos.sh)"
+      next
+    end
+    next unless r["fork"]
+    errors << "managed-repos.yaml: #{r['name']}: fork without an 'upstream'" if r["upstream"].to_s.empty?
+    if tiers_by_name.dig(r["name"], "reason").to_s.strip.empty?
+      errors << "repo-tiers.yaml: #{r['name']}: is a fork of #{r['upstream']} but has no 'reason' saying why the org carries it"
+    end
+  end
+
   # --- check 3: repo-tiers.yaml enum values ---
   valid_classes = %w[A B C n/a]
   valid_subprojects = %w[core supply-chain community-ecosystem extensibility org-control unclassified]
